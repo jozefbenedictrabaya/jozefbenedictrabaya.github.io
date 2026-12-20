@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Upper lower log</title>
+<meta name="description" content="A gym workout tracker for progressive overload on a four-day upper lower split. A person logs weight and reps, or seconds for holds, for each set, sees last session's numbers and a hint on when to add weight, and follows a progress chart per exercise. Blue header with a barbell that fills as sets are done. Also: workout log, lifting tracker, strength diary.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111418);--ink:light-dark(#12161c,#eef1f6);--soft:light-dark(#586070,#aab3c2);--line:light-dark(#d9dee6,#343c48);--field:light-dark(#f1f4f8,#1c222b);--red:light-dark(#0d4da8,#123f85);--redtext:light-dark(#0d4da8,#8dbcff);--up:light-dark(#17663a,#86dba8);--upbg:light-dark(#e3f4ea,#14331f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0;font-weight:700}p{margin:0}
+button,input,select{font:inherit;color:inherit}input,select{font-size:16px}
+button{min-height:44px;padding:8px 16px;border:1.5px solid var(--line);border-radius:8px;background:none;font-weight:600;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+.main{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--up);outline-offset:2px}
+.w{max-width:1080px;margin:auto;padding-inline:max(16px,4vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fff;padding-top:18px}
+header :focus-visible{outline-color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top h1{font-size:34px}.top button{border-color:#fff9}
+#bar{display:block;width:100%;height:auto;max-height:150px;margin:10px 0 4px}
+#bar .p{fill:#ffffff2b;stroke:#fff;stroke-width:2;transition:fill .25s}#bar .p.on{fill:#fff}
+#title{font-size:clamp(24px,6vw,34px);font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;line-height:1.1}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:14px}
+nav button{border:0;border-radius:8px 8px 0 0;background:#0003;color:#fff;padding:8px 2px}
+nav button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+#note{padding-block:12px;color:var(--redtext);font-weight:500}
+</style>
+<header><div class="w">
+<div class="top"><h1>Upper lower</h1><button id="view">Progress</button></div>
+<svg id="bar" viewBox="0 0 640 130" role="img" aria-label="Barbell that fills as you finish exercises"></svg>
+<p id="title">Upper, chest first</p><p id="sub">Loading your log</p>
+<nav id="tabs" aria-label="Workout day"></nav>
+</div></header>
+<p id="note" class="w" role="status" hidden></p>
+<style>
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));column-gap:48px}
+.ex{padding-block:24px;border-bottom:1px solid var(--line)}
+.ex h2{font-size:27px}.ex .t{color:var(--soft)}
+.hint{margin:10px 0 12px;font-weight:500}.hint.up{background:var(--upbg);color:var(--up);padding:8px 12px;border-radius:8px;font-weight:600}
+.set{display:grid;grid-template-columns:46px minmax(64px,1fr) minmax(0,92px) minmax(0,76px);gap:10px;align-items:center;margin-top:8px}
+.set.h{color:var(--soft);font-size:14px;margin:0}
+.set input,.f input,select{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:8px;background:var(--field);padding:6px 10px;font-weight:600}
+.set input{text-align:center;font-size:18px}.set .l{color:var(--soft)}
+.bad{border-color:var(--redtext)!important}
+.f{display:block;font-size:14px;color:var(--soft)}.f input{color:var(--ink);margin-top:2px}
+.g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-block:10px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;padding-block:22px}
+#foot{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-block:12px}
+#foot .w{display:flex;align-items:center;justify-content:space-between;gap:12px}#foot .main{min-height:52px;padding-inline:26px}
+#toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 10px 8px 16px;display:flex;align-items:center;gap:12px;z-index:3}
+#toast button{border-color:currentColor}
+#prog{padding-top:24px}#prog h2{font-size:27px;margin-top:30px}
+.figs{display:flex;flex-wrap:wrap;gap:8px 36px;margin-block:18px}.figs b{display:block;font:700 38px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+#chart{display:block;width:100%;height:240px}#chart text{fill:var(--soft);font-size:13px}#chart .v{fill:var(--ink);font-weight:600;font-size:15px}
+details{border-bottom:1px solid var(--line);padding-block:6px}summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:600}summary span{color:var(--soft);font-weight:400}
+details p{padding-block:3px}
+</style>
+<main class="w">
+<section id="work"><div id="list"></div><div class="acts" id="acts"></div></section>
+<section id="prog" hidden>
+<label class="f" for="pick">Exercise</label><select id="pick"></select>
+<div class="figs" id="figs"></div><svg id="chart" role="img" aria-label="Progress chart"></svg>
+<h2>Past workouts</h2><p id="where" hidden></p><div id="hist"></div>
+<div class="acts"><button id="csv">Export my logs (CSV)</button></div>
+</section></main>
+<div id="foot"><div class="w"><span id="count"></span><button class="main" id="finish">Finish workout</button></div></div>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const X=(id,name,sets,lo,hi,inc=2.5,o={})=>({id,name,sets,lo,hi,inc,...o});
+const bw=1,db=1,sec=1;
+const INC=X('incline','Dumbbell incline bench press',3,8,12,1,{db}),DIP=X('dips','Dips',3,8,12,2.5,{bw}),PEC=X('pecdeck','Peck deck',3,8,12),PUL=X('pullups','Pull-ups',3,8,12,2.5,{bw}),ROP=X('cablerope','Cable rope',3,8,12),LPD=X('latpulldown','Lat pulldown',3,8,12),
+JMP=X('jumpsquat','Jump squat (plyo)',3,8,12,1,{bw}),GOB=X('goblet','Goblet squat',3,8,12),RDL=X('rdl','Dumbbell Romanian deadlift',3,8,12,2.5,{db}),WAL=X('wallsit','Wall sit (isometric)',3,30,45,2.5,{bw,sec});
+const START=[
+{name:'Upper, chest first',ex:[INC,DIP,PEC,PUL,ROP,LPD]},
+{name:'Lower, squats first',ex:[JMP,GOB,RDL,WAL]},
+{name:'Upper, back first',ex:[PUL,ROP,LPD,INC,DIP,PEC]},
+{name:'Lower, deadlifts first',ex:[JMP,RDL,GOB,WAL]}];
+const U=x=>x.sec?'seconds':'reps',show=(x,q)=>x.sec?(q.w?q.w+' kg × ':'')+q.r+' s':q.w?q.w+' kg × '+q.r:q.r+' reps';
+let plan=START,log=[],day=0,view='work',edit=null,draft={},pick='',ready=false,col=null,dl=null,busy=false,later=false,undo=null,tt;
+try{const s=JSON.parse(localStorage.upperLowerDraft||'{}');draft=s.draft||{};day=s.day|0}catch{}
+const keep=()=>{try{localStorage.upperLowerDraft=JSON.stringify({draft,day})}catch{}};
+const num=s=>{s=String(s??'').trim().replace(',','.');return /^\d+(\.\d+)?$/.test(s)?+s:NaN};
+const r2=n=>Math.round(n*100)/100;
+const fmt=(t,o={day:'numeric',month:'short'})=>new Date(t).toLocaleDateString(undefined,o);
+const last=id=>{for(let i=log.length-1;i>=0;i--){const e=log[i].items.find(x=>x.id===id);if(e)return e}};
+const topped=(x,l)=>l&&l.sets.length>=x.sets&&l.sets.every(s=>s.r>=x.hi);
+const goal=(x,i)=>{const l=last(x.id);if(!l)return x.bw?0:'';const s=l.sets.find(s=>s.n===i)||l.sets.at(-1);return topped(x,l)&&s.w>0?r2(s.w+x.inc):s.w};
+const val=(x,i,k)=>draft[day]?.[x.id+'.'+i+'.'+k]??(k==='w'?String(goal(x,i)):'');
+const done=(x,i)=>num(val(x,i,'r'))>0;
+function hint(x){const l=last(x.id),u=U(x);if(!l)return['',x.sec?'First time: hold with good form and stop before it breaks down.':x.bw?'First time: bodyweight only. Stop about 2 reps before you would fail.':'First time: choose a weight that leaves about 2 reps in reserve.'];
+ const w=Math.max(...l.sets.map(s=>s.w)),go=x.sec?'Hold longer':'Add reps';
+ if(topped(x,l))return['up',w?`Go up to ${r2(w+x.inc)} kg. You hit ${x.hi} ${u} on every set.`:`You hit ${x.hi} ${u} on every set. Add a little weight, or ${x.sec?'hold longer':'keep adding reps'}.`];
+ return['',w?`Stay at ${w} kg. ${go}, aiming for ${x.hi} ${u} on all ${x.sets} sets.`:`${go}. Aim for ${x.hi} ${u} on all ${x.sets} sets.`]}
+function note(t){$('note').textContent=t||'';$('note').hidden=!t}
+function toast(t,fn){clearTimeout(tt);undo=fn;$('toast').hidden=false;$('toast').firstChild.textContent=t;$('toast').lastChild.hidden=!fn;tt=setTimeout(()=>$('toast').hidden=true,fn?9000:4000)}
+function count(){const ex=plan[day].ex;let a=0,b=0;
+ const st=ex.map(x=>{let d=0;for(let i=0;i<x.sets;i++)d+=done(x,i);a+=d;b+=x.sets;return d>=x.sets});
+ $('count').textContent=`${a} of ${b} sets`;$('finish').disabled=busy||!ready;
+ const n=Math.min(ex.length,7);let s='<rect x="8" y="60" width="624" height="10" rx="5" fill="#fff"/>';
+ for(let i=0;i<n;i++){const h=116-i*11,x0=222-i*27;for(const x of[x0-22,640-x0])s+=`<rect class="p ${st[i]?'on':''}" x="${x}" y="${65-h/2}" width="22" height="${h}" rx="5"/>`}
+ s+='<rect x="228" y="52" width="9" height="26" rx="2" fill="#fff"/><rect x="403" y="52" width="9" height="26" rx="2" fill="#fff"/>';$('bar').innerHTML=s}
+function render(){
+ if(!plan[day])day=0;const W=view==='work',d=plan[day];
+ $('work').hidden=!W;$('prog').hidden=W;$('foot').hidden=!W||!!edit;$('bar').style.display=W?'':'none';$('tabs').hidden=!W;$('tabs').style.display=W?'':'none';
+ $('view').textContent=W?'Progress':'Back to workout';$('title').textContent=W?d.name:'Progress';
+ const prev=log.filter(s=>s.day===day).at(-1);
+ $('sub').textContent=!ready?'Loading your log':W?(prev?'Last done '+fmt(prev.at,{weekday:'long',day:'numeric',month:'long'}):'Not logged yet'):log.length+(log.length===1?' workout':' workouts')+' saved';
+ $('sub').style.paddingBottom=W?'':'20px';
+ $('tabs').innerHTML=plan.map((_,i)=>`<button data-day="${i}" aria-pressed="${i===day}">Day ${i+1}</button>`).join('');
+ W?(edit?renderEdit():renderWork()):renderProg();count()}
+function renderWork(){
+ $('list').innerHTML=plan[day].ex.map(x=>{const l=last(x.id),[c,t]=hint(x);let s='';
+ for(let i=0;i<x.sets;i++){const p=l?.sets.find(q=>q.n===i),id=x.id+'.'+i;
+  s+=`<div class="set"><span>Set ${i+1}</span><span class="l">${p?esc(show(x,p)):'–'}</span><input id="${esc(id)}.w" data-k inputmode="decimal" autocomplete="off" maxlength="6" aria-label="${esc(x.name)} set ${i+1} weight in kg" value="${esc(val(x,i,'w'))}"><input id="${esc(id)}.r" data-k inputmode="numeric" autocomplete="off" maxlength="3" aria-label="${esc(x.name)} set ${i+1} ${U(x)}" value="${esc(val(x,i,'r'))}"></div>`}
+ return `<section class="ex"><h2>${esc(x.name)}</h2><p class="t">${x.sets} sets of ${x.lo}–${x.hi} ${U(x)}${x.bw?'. Enter 0, or any weight you add':''}${x.db?'. Log the weight of one dumbbell':''}</p><p class="hint ${c}">${esc(t)}</p><div class="set h"><span></span><span>Last time</span><span style="text-align:center">Weight, kg</span><span style="text-align:center">${x.sec?"Seconds":"Reps"}</span></div>${s}</section>`}).join('')||'<p style="padding-block:24px">No exercises on this day yet. Use Edit exercises to add one.</p>';
+ $('acts').innerHTML=`<button data-a="edit" ${ready?'':'disabled'}>Edit exercises</button>`}
+function renderEdit(){
+ $('list').innerHTML=edit.map((x,i)=>`<section class="ex"><label class="f">Exercise name<input id="e${i}name" data-e="${i}.name" maxlength="60" value="${esc(x.name)}"></label><div class="g">${[['sets','Sets'],['lo',x.sec?'Min secs':'Min reps'],['hi',x.sec?'Max secs':'Max reps'],['inc','Step, kg']].map(([k,n])=>`<label class="f">${n}<input id="e${i}${k}" data-e="${i}.${k}" inputmode="decimal" maxlength="5" value="${esc(x[k])}"></label>`).join('')}</div><button data-a="rm" data-i="${i}">Remove</button></section>`).join('');
+ $('acts').innerHTML='<button data-a="add">Add exercise</button><button data-a="cancel">Cancel</button><button class="main" data-a="save">Save changes</button>'}
+function renderProg(){
+ const m=new Map();log.forEach(s=>s.items.forEach(x=>m.set(x.id,x.name)));plan.forEach(d=>d.ex.forEach(x=>m.set(x.id,x.name)));
+ if(!m.has(pick))pick=log.at(-1)?.items[0]?.id||[...m.keys()][0]||'';
+ $('pick').innerHTML=[...m].map(([k,v])=>`<option value="${esc(k)}" ${k===pick?'selected':''}>${esc(v)}</option>`).join('');
+ $('hist').innerHTML=log.slice().reverse().map(s=>`<details><summary>${esc(fmt(s.at,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}<span>Day ${s.day+1}</span></summary>${s.items.map(x=>`<p><b>${esc(x.name)}</b> ${x.sets.map(q=>esc(show(x,q))).join(', ')}</p>`).join('')}<button data-del="${esc(s.id)}">Delete workout</button></details>`).join('')||'<p>Your finished workouts will appear here.</p>';
+ $('csv').disabled=!log.length;$('where').hidden=!isLocal();$('where').textContent=stored?'These are saved on this device only. Open the tracker in this same browser each time, and export a copy now and then.':'This browser blocks storage, so logs disappear when you close the page. Try opening the link in Safari or Chrome.';draw()}
+function draw(){
+ if(view!=='prog')return;const raw=log.flatMap(s=>{const e=s.items.find(x=>x.id===pick);return e?[{at:s.at,sec:e.sec,w:Math.max(...e.sets.map(q=>q.w)),r:Math.max(...e.sets.map(q=>q.r))}]:[]});
+ const bw=raw.every(p=>!p.w),u=bw?(raw[0]?.sec?'s':'reps'):'kg',P=raw.map(p=>({at:p.at,y:bw?p.r:p.w})),svg=$('chart');
+ if(!P.length){$('figs').innerHTML='<p>No sets logged for this exercise yet. Finish a workout and your top weight shows up here.</p>';svg.style.display='none';return}
+ svg.style.display='block';const best=Math.max(...P.map(p=>p.y)),ch=r2(P.at(-1).y-P[0].y);
+ $('figs').innerHTML=`<div><b>${best} ${u}</b>Best</div><div><b>${P.at(-1).y} ${u}</b>Latest</div><div><b>${ch>0?'+':''}${ch} ${u}</b>Since first log</div>`;
+ const w=svg.clientWidth||340,h=240,lo=Math.min(...P.map(p=>p.y)),pad=Math.max((best-lo)*.25,1),a=Math.max(0,lo-pad),b=best+pad,t0=P[0].at,t1=P.at(-1).at;
+ const x=p=>P.length<2?w/2:44+(p.at-t0)/(t1-t0||1)*(w-88),y=v=>h-34-(v-a)/(b-a)*(h-64),e=P.at(-1);
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ svg.innerHTML=`<line x1="0" x2="${w}" y1="${h-30}" y2="${h-30}" stroke="var(--line)"/><polyline points="${P.map(p=>x(p)+','+y(p.y)).join(' ')}" fill="none" stroke="var(--redtext)" stroke-width="3" stroke-linejoin="round"/>`+P.map(p=>`<circle cx="${x(p)}" cy="${y(p.y)}" r="${P.length>40?2:4.5}" fill="var(--redtext)"><title>${esc(fmt(p.at))}: ${p.y} ${u}</title></circle>`).join('')+`<text class="v" x="${x(e)}" y="${y(e.y)-12}" text-anchor="middle">${e.y} ${u}</text><text x="${x(P[0])}" y="${h-10}" text-anchor="middle">${esc(fmt(t0))}</text>`+(P.length>1&&fmt(t0)!==fmt(t1)?`<text class="v" x="${x(P[0])}" y="${y(P[0].y)-12}" text-anchor="middle">${P[0].y} ${u}</text><text x="${x(e)}" y="${h-10}" text-anchor="middle">${esc(fmt(t1))}</text>`:'')}
+const ro=new ResizeObserver(()=>draw());ro.observe($('prog'));
+const fail=e=>note(e?.code==='quota_exceeded'?'Storage is full. Export your logs, then delete old workouts.':'That did not save. Check your connection and try again. Your entries are still here.');
+// Storage: the signed-in owner and editors save to db; everyone else saves in this browser.
+let mem={},stored=true,un=null;try{mem=JSON.parse(localStorage.upperLowerLocal||'{}')}catch{stored=false}
+let lcb=null;const lput=()=>{try{localStorage.upperLowerLocal=JSON.stringify(mem);stored=true}catch{stored=false}lcb?.()};
+const lsnap=()=>({docs:Object.entries(mem).map(([id,d])=>({id,data:()=>d})),metadata:{fromCache:false}});
+const localCol={doc:id=>({get:async()=>({exists:id in mem,data:()=>mem[id],metadata:{fromCache:false}}),set:async d=>{mem[id]=JSON.parse(JSON.stringify(d));lput()},delete:async()=>{delete mem[id];lput()}})};
+const isLocal=()=>col===localCol,DENY=/^(invalid_argument|not_granted|revoked|capability_disabled|capability_removed)$/;
+function take(s){const all=s.docs.map(d=>({id:d.id,...d.data()}));
+ plan=all.find(d=>d.kind==='plan')?.days||START;log=all.filter(d=>d.kind==='session').sort((a,b)=>a.at-b.at);
+ if(edit)return;if(document.activeElement?.matches('#list input')){later=true;count()}else render()}
+function goLocal(){if(isLocal())return;if(col){un?.();un=null}col=localCol;ready=true;note('');lcb=()=>isLocal()&&take(lsnap());lcb()}
+async function put(id,d){const c=col;try{await c.doc(id).set(d)}catch(e){if(c!==localCol&&DENY.test(e?.code)){goLocal();await localCol.doc(id).set(d)}else throw e}}
+async function finish(){
+ if(busy||!ready)return;const items=[];document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
+ for(const x of plan[day].ex){const sets=[];for(let i=0;i<x.sets;i++){const rs=val(x,i,'r').trim();if(!rs)continue;const w=num(val(x,i,'w')),r=num(rs),bad=!(r>0&&r%1===0)?'r':!(w>=0)?'w':'';
+  if(bad){const el=$(x.id+'.'+i+'.'+bad);el.classList.add('bad');el.focus();toast(bad==='w'?`Add a weight for ${x.name}, set ${i+1}. Use 0 for bodyweight.`:`Check the ${U(x)} for ${x.name}, set ${i+1}.`);return}
+  sets.push({n:i,w,r})}if(sets.length)items.push({id:x.id,name:x.name,...(x.sec?{sec:1}:{}),sets})}
+ if(!items.length)return toast('Enter reps for at least one set first.');
+ const D=day,old=draft[D],id=old.sid||(old.sid='s-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));keep();
+ busy=true;$('finish').textContent='Saving…';count();const slow=setTimeout(()=>note('Still saving. Keep this page open; your entries are safe on this device.'),10000);
+ try{await put(id,{kind:'session',at:Date.now(),day:D,items});delete draft[D];keep();note('');busy=false;render();scrollTo(0,0);
+  toast(!isLocal()?'Workout saved.':stored?'Workout saved on this device.':'Saved until you close this page. This browser blocks storage.',async()=>{await col.doc(id).delete();delete old.sid;draft[D]=old;keep();render()})}
+ catch(e){fail(e)}finally{clearTimeout(slow);busy=false;$('finish').textContent='Finish workout';count()}}
+async function saveEdit(){
+ const out=[];for(const[i,x]of edit.entries()){const o={...x,name:String(x.name).trim(),sets:num(x.sets),lo:num(x.lo),hi:num(x.hi),inc:num(x.inc)};
+  const bad=!o.name?'name':!(o.sets>=1&&o.sets<=10&&o.sets%1===0)?'sets':!(o.lo>=1&&o.lo%1===0)?'lo':!(o.hi>=o.lo&&o.hi%1===0)?'hi':!(o.inc>0)?'inc':'';
+  if(bad){const el=$('e'+i+bad);el.classList.add('bad');el.focus();return toast('Check the highlighted box.')}out.push(o)}
+ const D=day,b=document.querySelector('[data-a=save]');b.disabled=true;
+ try{const s=await col.doc('plan').get();if(s.metadata?.fromCache)throw{};const base=s.exists?JSON.parse(JSON.stringify(s.data().days)):JSON.parse(JSON.stringify(START));
+  base[D].ex=out;await put('plan',{kind:'plan',days:base});plan=base;edit=null;note('');render();toast('Exercises updated.')}catch(e){b.disabled=false;fail(e)}}
+document.addEventListener('input',e=>{const t=e.target;t.classList.remove('bad');
+ if('k'in t.dataset){(draft[day]??={})[t.id]=t.value;keep();count()}
+ else if(t.dataset.e){const[i,k]=t.dataset.e.split('.');edit[i][k]=t.value}});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!document.activeElement?.matches('#list input')){later=false;render()}},150));
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(b.dataset.day){day=+b.dataset.day;edit=null;keep();render()}
+ else if(b.id==='view'){view=view==='work'?'prog':'work';edit=null;render();scrollTo(0,0)}
+ else if(b.id==='finish')finish();
+ else if(a==='edit'){edit=plan[day].ex.map(x=>({...x}));render();scrollTo(0,0)}
+ else if(a==='cancel'){edit=null;render()}else if(a==='save')saveEdit();
+ else if(a==='add'){edit.push(X('x'+Date.now().toString(36),'',3,8,12));render();$('e'+(edit.length-1)+'name').focus()}
+ else if(a==='rm'){edit.splice(+b.dataset.i,1);render()}
+ else if(b.dataset.del){const s=log.find(x=>x.id===b.dataset.del);if(!s)return;const{id,...body}=s;b.disabled=true;col.doc(id).delete().then(()=>toast('Workout deleted.',()=>put(id,body))).catch(x=>{b.disabled=false;fail(x)})}
+ else if(b.id==='csv')csv();
+ else if(b.parentNode.id==='toast'){$('toast').hidden=true;Promise.resolve(undo?.()).catch(fail)}});
+$('pick').onchange=e=>{pick=e.target.value;draw()};
+async function csv(){const q=s=>'"'+String(s).replace(/"/g,'""')+'"',p=n=>String(n).padStart(2,'0');
+ const t='\ufeffDate,Day,Exercise,Set,Weight (kg),Reps,Seconds\r\n'+log.flatMap(s=>{const d=new Date(s.at),ds=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;return s.items.flatMap(x=>x.sets.map(z=>[ds,s.day+1,q(x.name),z.n+1,z.w,x.sec?'':z.r,x.sec?z.r:''].join(',')))}).join('\r\n');
+ try{if(!window.claude){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.href=u;a.download='upper-lower-log.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);toast('Backup downloaded.')}else if(dl){await dl.save({filename:'upper-lower-log.csv',data:t});toast('Backup ready.')}else{await navigator.clipboard.writeText(t);toast('Copied. Paste it into a spreadsheet.')}}
+ catch(e){if(e?.code!=='declined')toast('Could not export here. Try again in a browser.')}}
+async function connect(){
+ if(!window.claude?.use)return goLocal();
+ const slow=setTimeout(goLocal,4000),off=()=>{clearTimeout(slow);goLocal()};
+ claude.use('downloads').then(d=>dl=d).catch(()=>{});
+ try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  const[id,can]=await Promise.all([user?.id(),user?.can?.('data.write')]);
+  if(!db||!id||can===false)return off();
+  const cloud=db.collection('data/users/'+id);let on=false;
+  un=cloud.onSnapshot(s=>{if(s.metadata.fromCache&&!on)return;
+   const first=!on;if(first){on=true;clearTimeout(slow);col=cloud;ready=true;note('')}
+   if(col===cloud)take(s);if(first)move(cloud,s)},off)}
+ catch{off()}}
+async function move(cloud,s){const has=new Set(s.docs.map(d=>d.id));
+ for(const[id,d]of Object.entries(mem)){try{if(!has.has(id))await cloud.doc(id).set(d);delete mem[id];lput()}catch(e){if(DENY.test(e?.code))goLocal();return}}}
+const hot=window.claude?.hot;hot?.snapshot(()=>({draft,day,view,edit,pick}));
+const start=s=>{if(s?.draft){({draft,view,edit,pick}=s);day=s.day|0}render();connect()};
+hot?.ready?hot.ready(start):start(hot?.data);
+}</script></body></html>
